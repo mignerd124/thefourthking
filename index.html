@@ -123,6 +123,12 @@ body:after{content:'';position:fixed;inset:0;pointer-events:none;z-index:30;back
 .die .p1{left:6px;top:6px}.die .p2{left:50%;top:6px;margin-left:-5px}.die .p3{right:6px;top:6px}
 .die .p4{left:6px;top:50%;margin-top:-5px}.die .p5{left:50%;top:50%;margin:-5px 0 0 -5px}.die .p6{right:6px;top:50%;margin-top:-5px}
 .die .p7{left:6px;bottom:6px}.die .p8{left:50%;bottom:6px;margin-left:-5px}.die .p9{right:6px;bottom:6px}
+#load{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#0d0807;color:#f6ecd6}
+#load .lk{display:flex;gap:18px;font-size:2.6rem}#load .lk i{font-style:normal;color:#3a2a22;animation:lk .1s steps(1) forwards}
+#load .lk i:nth-child(1){animation-delay:1s}#load .lk i:nth-child(2){animation-delay:3.2s}#load .lk i:nth-child(3){animation-delay:5.4s}#load .lk i:nth-child(4){animation-delay:7.6s}
+#load p{margin:0;font-size:1.2rem}#load .lb{width:min(240px,70vw);height:16px;border:3px solid #f6ecd6;padding:2px;box-sizing:border-box}
+#load .lb b{display:block;height:100%;width:0;background:#e03c28;animation:lb 9.979s steps(20) forwards}
+@keyframes lk{to{color:#f2c230}}@keyframes lb{to{width:100%}}
 </style></head><body><div id="app"></div><button id="sair" aria-label="Sair" title="Sair da sala/jogo" onclick="askLeave()">🚪</button><button id="mus" aria-label="Música" onclick="togMus()">🎵</button><button id="mute" aria-label="Som" onclick="togMute()">🔊</button>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
 <script>window.mqtt||document.write('<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"><\/script>')</script>
@@ -159,7 +165,7 @@ const SFX={
  win:t=>{ln(t,[[392,.1],[523,.1],[659,.1],[784,.1],[659,.08],[784,.4]],.14,'sq',.25);ln(t,[[196,.2],[262,.2],[196,.1],[262,.4]],.18,'tri')},
  dead:t=>{ln(t,[[523,.2],[392,.2],[330,.2],[220,.12],[247,.12],[220,.12],[185,.6]],.14,'tri');nz(t+.5,.7,.2,.3,.1)}
 };
-function play(n,dl=0){if(muted)return;const a=aud();if(!a)return;if(a.state!='running'){a.resume&&a.resume();return}DST=MG;try{SFX[n](a.currentTime+.01+dl)}catch(e){}}
+function play(n,dl=0){if(muted||LOADING)return;const a=aud();if(!a)return;if(a.state!='running'){a.resume&&a.resume();return}DST=MG;try{SFX[n](a.currentTime+.01+dl)}catch(e){}}
 /* ===== TRILHA SONORA (os dois MP3 ficam na mesma pasta do index.html) =====
    Lobby e loja tocam 8_Bit_Dungeon; a descida toca a trilha do Tomb of Four Kings.
    Cada faixa continua de onde parou. Entre repetições há BGM_GAP ms de silêncio.
@@ -177,7 +183,7 @@ function bgmInit(){if(BGM)return;try{BGM=new Audio();BGM.preload='auto';BGM.volu
 /* não espera o arquivo carregar: no iPhone/Safari ele só começa a carregar depois do play() disparado por um toque */
 function bgmSync(){if(!BGM||bgmFail)return;const w=bgmWant();
   if(w!=bgmCur){if(gapT){clearTimeout(gapT);gapT=null}else if(BGM.readyState)bgmPos[bgmCur]=BGM.ended?0:BGM.currentTime;BGM.pause();bgmLoad(w)}
-  if(!muted&&mOn){if(!gapT&&BGM.paused)BGM.play().catch(()=>{})}else BGM.pause()}
+  if(!muted&&mOn&&!LOADING){if(!gapT&&BGM.paused)BGM.play().catch(()=>{})}else BGM.pause()}
 /* música de masmorra (reserva): Lá menor, baixo + arpejo em pulso 12,5% + bumbo/chimbal de ruído */
 const CH=[[45,0],[45,0],[41,1],[43,1],[45,0],[45,0],[41,1],[40,1]],mf=m=>440*Math.pow(2,(m-69)/12);
 function mus(t){const bar=(mStep>>3)%8,s=mStep&7,r=CH[bar][0],M=CH[bar][1];
@@ -186,7 +192,7 @@ function mus(t){const bar=(mStep>>3)%8,s=mStep&7,r=CH[bar][0],M=CH[bar][1];
   if(s%2==1)nz(t,.03,.05,3);
   const iv=(M?[0,4,7,12,7,4,7,4]:[0,3,7,12,7,3,7,3])[s];nt(t,.26,mf(r+24+iv+(bar>3?12:0)),.045,'sq',.125)}
 function musTick(){if(!bgmFail||!AC||muted||!mOn||AC.state!='running')return;if(mNext<AC.currentTime-.2)mNext=AC.currentTime+.05;DST=MU;try{while(mNext<AC.currentTime+.4){mus(mNext);mNext+=.34;mStep++}}catch(e){}DST=MG}
-function togMute(){muted=!muted;try{localStorage.setItem('mute',muted?'1':'0')}catch(e){}const b=document.getElementById('mute');if(b)b.textContent=muted?'🔇':'🔊';bgmSync();if(!muted){aud();play('tick')}}
+function togMute(){muted=!muted;if(LOADING&&LDA)LDA.muted=muted;try{localStorage.setItem('mute',muted?'1':'0')}catch(e){}const b=document.getElementById('mute');if(b)b.textContent=muted?'🔇':'🔊';bgmSync();if(!muted){aud();play('tick')}}
 function togMus(){mOn=!mOn;try{localStorage.setItem('mus',mOn?'1':'0')}catch(e){}const b=document.getElementById('mus');if(b)b.style.opacity=mOn?1:.45;aud();bgmSync()}
 (()=>{const b=document.getElementById('mute'),c=document.getElementById('mus');if(b&&muted)b.textContent='🔇';if(c&&!mOn)c.style.opacity=.45;
   bgmInit();const un=()=>{const a=aud();if(a&&a.state=='suspended')a.resume();bgmSync()};['pointerdown','touchend','click','keydown'].forEach(e=>document.addEventListener(e,un,{passive:true}));
@@ -360,7 +366,19 @@ function seat(i){me=i;try{localStorage.setItem('seat'+S.code,i)}catch(e){}render
 const giveTo=i=>A('give',i);
 const ov=(h,t='')=>`<div class="ov ${OA}"><div class="sheet">${t?`<div class="ttl">${t}</div>`:''}${h}</div></div>`;
 function flash(c){const a=document.getElementById('app');if(a&&a.classList){a.classList.remove(c);void a.offsetWidth;a.classList.add(c)}}
-function render(){document.body.classList.toggle('ingame',!!S);bgmSync();
+/* ===== TELA DE CARREGAMENTO (lobby -> jogo): dura o mesmo que ENTRANDO_NA_MASMORRA.mp3 ===== */
+var LOADING=false,LASTPH=null;const LOAD_MS=9979;
+let LDA=null,ldOk=false;try{LDA=new Audio('ENTRANDO_NA_MASMORRA.mp3');LDA.preload='auto'}catch(e){}
+/* o iPhone só libera o áudio depois de um toque: no primeiro toque ele é "destravado" sem som */
+function loadUnlock(){if(!LDA||ldOk||LOADING)return;LDA.muted=true;const p=LDA.play();if(p)p.then(()=>{ldOk=true;if(LOADING)return;LDA.pause();LDA.currentTime=0}).catch(()=>{})}
+['pointerdown','touchend','click','keydown'].forEach(e=>document.addEventListener(e,loadUnlock,{passive:true}));
+function loadCheck(){const ph=S?S.phase:null,go=LASTPH=='lobby'&&ph&&ph!='lobby';LASTPH=ph;if(!go||LOADING)return;
+  LOADING=true;const d=document.createElement('div');d.id='load';d.setAttribute('role','status');
+  d.innerHTML='<div class="lk"><i>♚</i><i>♚</i><i>♚</i><i>♚</i></div><p>Descendo à tumba…</p><div class="lb"><b></b></div>';
+  document.body.appendChild(d);
+  if(LDA){LDA.muted=muted;LDA.currentTime=0;LDA.play().catch(()=>{})}
+  setTimeout(()=>{LOADING=false;if(LDA)LDA.pause();d.remove();bgmSync()},LOAD_MS)}
+function render(){document.body.classList.toggle('ingame',!!S);loadCheck();bgmSync();
   if(!S){const camp=campLoad();$.className='home';$.innerHTML=`<h1>☠ Tomb of Four Kings ☠</h1>`+(camp?`<div class="p"><b>Campanha salva</b> · Descida ${camp.descent} · 💰 ${(camp.w||[]).reduce((a,b)=>a+(b||0),0)}<br><button class="b" onclick="campContinue()">▶ Continuar</button> <button class="b" style="background:#3b4a42;color:#f6ecd6" onclick="localStorage.removeItem('tomb4k_camp');render()">✕ Apagar</button></div>`:'')+`<div class="p"><b>Nova partida</b><br><select id="n"><option>1</option><option>2</option><option>3</option><option>4</option></select> jogadores <select id="md"><option value="camp">Campanha</option><option value="solo1">Avulsa</option></select> <select id="ec"><option value="com">Comunismo</option><option value="cap">Capitalismo</option></select><br><button class="b" onclick="mkGame(+n.value,md.value,ec.value)">Criar sala</button></div><div class="p"><b>Entrar</b><br><input id="cj" size="6" placeholder="CÓDIGO" style="text-transform:uppercase"> <button class="b" onclick="join()">Entrar</button><div class="m">Cada pessoa abre o link no próprio celular. Quem cria a sala precisa manter a página aberta.</div><button class="b" style="background:#3b4a42;color:#f6ecd6" onclick="tutOpen()">📖 Como jogar (tutorial)</button></div>`;return}
   $.className='';sfxDiff();
   if(me<0){try{const v=localStorage.getItem('seat'+S.code);if(v!==null)me=+v}catch(e){}}
